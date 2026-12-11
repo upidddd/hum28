@@ -1,0 +1,53 @@
+#!/bin/sh
+# hum28-session - start the session picked on the login screen.
+# Runs as the user. The login screen sets:
+#
+#   HUM28_SESSION  session id (the .desktop file name, or "shell")
+#   HUM28_TYPE     x11, wayland or tty
+#   HUM28_EXEC     the command to run
+#
+# Set HUM28_DRY=1 to only print what would start (for testing).
+
+# Second run, inside X (startx calls us again with --x).
+if [ "$1" = --x ]; then
+	for f in /etc/xprofile "$HOME/.xprofile"; do
+		[ -f "$f" ] && . "$f"
+	done
+	[ -x /etc/X11/Xsession ] && exec /etc/X11/Xsession "$HUM28_EXEC"
+	exec /bin/sh -c "exec $HUM28_EXEC"
+fi
+
+# Remember it, so the login screen picks it next time.
+state=$HOME/.local/state/hum28
+mkdir -p "$state" && echo "$HUM28_SESSION" >"$state/last"
+
+if [ -n "$HUM28_DRY" ]; then
+	echo "would start $HUM28_TYPE session $HUM28_SESSION: $HUM28_EXEC"
+	exit 0
+fi
+
+case $HUM28_TYPE in
+tty)
+	exec "${SHELL:-/bin/sh}" -l
+	;;
+x11)
+	# First free display, on this same terminal.
+	d=0
+	while [ -e "/tmp/.X$d-lock" ] || [ -e "/tmp/.X11-unix/X$d" ]; do
+		d=$((d + 1))
+	done
+	mkdir -p "$HOME/.cache"
+	exec >"$HOME/.cache/hum28.log" 2>&1
+	export XDG_SESSION_TYPE=x11
+	vt=${XDG_VTNR:+vt$XDG_VTNR}
+	exec startx "$0" --x -- ":$d" ${vt:+"$vt"} -keeptty
+	;;
+wayland)
+	mkdir -p "$HOME/.cache"
+	exec >"$HOME/.cache/hum28.log" 2>&1
+	export XDG_SESSION_TYPE=wayland
+	exec /bin/sh -c "exec $HUM28_EXEC"
+	;;
+esac
+echo "hum28-session: unknown session type: $HUM28_TYPE" >&2
+exit 100
