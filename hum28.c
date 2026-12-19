@@ -214,6 +214,18 @@ move_to(int row, int col)
 	printf("\033[%d;%dH", row, col < 1 ? 1 : col);
 }
 
+/* Characters in a UTF-8 string: bytes that are not continuation bytes. */
+static size_t
+nchars(const char *s)
+{
+	size_t n = 0;
+
+	for (; *s; s++)
+		if ((*s & 0xC0) != 0x80)
+			n++;
+	return n;
+}
+
 static void
 draw(void)
 {
@@ -232,7 +244,7 @@ draw(void)
 	printf("   login  %s", user);
 	move_to(top + 1, left);
 	printf("password  ");
-	for (i = 0; i < strlen(pass); i++)
+	for (i = 0; i < nchars(pass); i++)
 		putchar('*');
 	move_to(top + 2, left);
 	printf(" session  < %s >", nsessions ? sessions[current].name : "-");
@@ -245,7 +257,7 @@ draw(void)
 	if (field == LOGIN)
 		col += strlen(user);
 	if (field == PASSWORD)
-		col += strlen(pass);
+		col += nchars(pass);
 	move_to(top + field, col);
 	fflush(stdout);
 }
@@ -374,8 +386,11 @@ handle_key(int key, char *argv[])
 		break;
 	case 127:                       /* backspace */
 	case 8:
-		if (len)
+		if (len) {
+			while (len > 1 && (text[len - 1] & 0xC0) == 0x80)
+				len--;
 			text[len - 1] = 0;
+		}
 		break;
 	case 21:                        /* ctrl-u: clear the line */
 		if (text)
