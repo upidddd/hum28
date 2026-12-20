@@ -51,11 +51,17 @@ static int message_row, message_col;    /* where hum28-login prints */
 
 /* ---- sessions ---------------------------------------------------------- */
 
-/* Copy src into dst of the given size, cutting it if it does not fit. */
+/* Copy src into dst of the given size, cutting it if it does not fit,
+ * but not in the middle of a UTF-8 character. */
 static void
 copy(char *dst, size_t size, const char *src)
 {
-	snprintf(dst, size, "%.*s", (int)size - 1, src);
+	size_t n = strlen(src);
+
+	if (n > size - 1)
+		for (n = size - 1; n && (src[n] & 0xC0) == 0x80; n--)
+			;
+	snprintf(dst, size, "%.*s", (int)n, src);
 }
 
 /* Keep only printable characters, so a session name from a user's own
