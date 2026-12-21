@@ -37,3 +37,11 @@ good to know
     no utmp or wtmp records
     an expired password has to be changed with login(1)
     a user's session list is read before the password is checked
+
+
+if something goes wrong
+
+    the session does not start      read ~/.cache/hum28.log
+    the password is refused         hum28-login asks PAM for the service
+                                    "hum28" if /etc/pam.d/hum28 exists,
+                                    else "login" (PAM_FALLBACK in config.h)
