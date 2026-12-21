@@ -160,7 +160,7 @@ read_dir(const char *dir, const char *home, const char *type)
 	}
 	if (!(d = opendir(path)))
 		return;
-	while (nsessions < MAX_SESSIONS && (e = readdir(d))) {
+	while (nsessions < MAX_SESSIONS - 1 && (e = readdir(d))) {
 		n = strlen(e->d_name);
 		if (n > 8 && !strcmp(e->d_name + n - 8, ".desktop"))
 			read_desktop_file(path, e->d_name, type);
