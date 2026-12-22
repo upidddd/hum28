@@ -230,6 +230,9 @@ main(int argc, char *argv[])
 	if (pid < 0) {
 		pam_close_session(pam, 0);
 		pam_setcred(pam, PAM_DELETE_CRED);
+		pam_end(pam, PAM_SUCCESS);
+		if (fchown(0, 0, -1) < 0 || fchmod(0, 0600) < 0)
+			die(111, "chown %s:", tty);
 		die(111, "fork:");
 	}
 	if (pid == 0)
