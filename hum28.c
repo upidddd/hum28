@@ -376,12 +376,10 @@ handle_key(int key, char *argv[])
 		go_to((field + 1) % 3);
 		break;
 	case KEY_RIGHT:
-		if (nsessions)
-			current = (current + 1) % nsessions;
-		break;
 	case KEY_LEFT:
+		load_sessions();        /* else leaving the login line resets the choice */
 		if (nsessions)
-			current = (current + nsessions - 1) % nsessions;
+			current = (current + (key == KEY_RIGHT ? 1 : nsessions - 1)) % nsessions;
 		break;
 	case '\r':
 	case '\n':
