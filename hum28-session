@@ -17,14 +17,14 @@ if [ "$1" = --x ]; then
 	exec /bin/sh -c "exec $HUM28_EXEC"
 fi
 
-# Remember it, so the login screen picks it next time.
-state=$HOME/.local/state/hum28
-mkdir -p "$state" && echo "$HUM28_SESSION" >"$state/last"
-
 if [ -n "$HUM28_DRY" ]; then
 	echo "would start $HUM28_TYPE session $HUM28_SESSION: $HUM28_EXEC"
 	exit 0
 fi
+
+# Remember it, so the login screen picks it next time.
+state=$HOME/.local/state/hum28
+mkdir -p "$state" && echo "$HUM28_SESSION" >"$state/last"
 
 case $HUM28_TYPE in
 tty)
