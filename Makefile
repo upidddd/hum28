@@ -2,6 +2,7 @@
 #
 #   make                  build
 #   make install          install the programs (as root)
+#   make uninstall        remove them again (as root)
 #   make service          put hum28 on TTY with your init (as root)
 #   make unservice        take it off again
 
