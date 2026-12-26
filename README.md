@@ -25,6 +25,9 @@ Each program does its part and runs the next one.
 
 install
 
+    Needs a C compiler, make and the PAM headers (libpam0g-dev on Debian
+    and Devuan).
+
     make
     sudo make install
     sudo make service TTY=tty2
