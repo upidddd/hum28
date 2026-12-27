@@ -18,6 +18,14 @@ Installs hum28-tty, hum28, hum28-login and hum28-session into
 to make service and make unservice.
 
 
+settings
+
+    /etc/hum28.conf
+
+Read every time the login screen starts: edit it and log out, nothing
+to rebuild. make install does not touch it if it is already there.
+
+
 put it on a terminal
 
     sudo make service TTY=tty2
@@ -45,4 +53,7 @@ if something goes wrong
     the session does not start      read ~/.cache/hum28.log
     the password is refused         hum28-login asks PAM for the service
                                     "hum28" if /etc/pam.d/hum28 exists,
-                                    else "login" (PAM_FALLBACK in config.h)
+                                    else "login"; "pam" in hum28.conf
+                                    changes that
+    "bad line" on the screen        a typo in /etc/hum28.conf, that line
+                                    is ignored

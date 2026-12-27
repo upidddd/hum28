@@ -24,7 +24,7 @@
 #include <security/pam_appl.h>
 
 #include "util.h"
-#include "config.h"
+#include "conf.h"
 
 #define MAX_ENV 128
 
@@ -130,7 +130,7 @@ start_as_user(pam_handle_t *pam, const struct passwd *pw, char *argv[])
 			env[n++] = *e;
 	for (e = pam_getenvlist(pam); e && *e && n < MAX_ENV - 1; e++)
 		env[n++] = *e;
-	env[n++] = pair("PATH", DEFAULT_PATH);
+	env[n++] = pair("PATH", default_path);
 	env[n] = NULL;
 
 	execve(argv[0], argv, env);
@@ -154,6 +154,7 @@ main(int argc, char *argv[])
 	if (argc < 2)
 		die(100, "usage: hum28-login prog...");
 	read_input();
+	read_conf();
 
 	if (!(tty = ttyname(0)))
 		die(100, "stdin is not a terminal");
@@ -164,7 +165,9 @@ main(int argc, char *argv[])
 		snprintf(vt, sizeof vt, "%s", tty + 3);
 
 	/* Check the password. */
-	service = access("/etc/pam.d/hum28", F_OK) == 0 ? "hum28" : PAM_FALLBACK;
+	service = pam_service;
+	if (!*service)
+		service = access("/etc/pam.d/hum28", F_OK) == 0 ? "hum28" : "login";
 	err = pam_start(service, user, &conv, &pam);
 	if (err == PAM_SUCCESS)
 		err = pam_set_item(pam, PAM_TTY, tty);

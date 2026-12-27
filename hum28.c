@@ -27,9 +27,12 @@
 #include <unistd.h>
 
 #include "util.h"
-#include "config.h"
+#include "conf.h"
 
 #define MAX_SESSIONS 64
+
+/* Last session of each user, inside their home. Written by hum28-session. */
+#define LAST_SESSION ".local/state/hum28/last"
 
 struct session {
 	char id[64];            /* file name without .desktop */
@@ -49,6 +52,7 @@ static char picked[64];                 /* session chosen with the arrows */
 
 static struct termios saved;
 static int message_row, message_col;    /* where hum28-login prints */
+static int bad_line;                    /* in hum28.conf, 0 if none */
 
 
 /* ---- sessions ---------------------------------------------------------- */
@@ -311,6 +315,11 @@ draw(void)
 	message_row = top + 4;
 	message_col = left + 10;
 
+	if (bad_line) {
+		move_to(message_row, message_col);
+		printf("%s: bad line %d", CONF_FILE, bad_line);
+	}
+
 	/* Leave the cursor where typing goes. */
 	col = left + 10;
 	if (field == LOGIN)
@@ -368,6 +377,7 @@ log_in(char *argv[])
 	/* Normal terminal again, cursor on the message line. */
 	tcsetattr(0, TCSAFLUSH, &saved);
 	move_to(message_row, message_col);
+	printf("\033[K");
 	fflush(stdout);
 
 	execvp(argv[1], argv + 1);
@@ -481,6 +491,7 @@ main(int argc, char *argv[])
 	if (tcgetattr(0, &saved) < 0)
 		die(100, "stdin is not a terminal");
 
+	bad_line = read_conf();
 	update_sessions();
 	raw_mode();
 	for (;;) {

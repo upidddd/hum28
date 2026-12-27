@@ -33,7 +33,7 @@ install
     sudo make service TTY=tty2
 
 Works with runit, OpenRC, sysvinit, dinit and s6. Not with systemd.
-More in INSTALL. Settings are in config.h.
+More in INSTALL. Settings are in /etc/hum28.conf.
 
 
 bugs
