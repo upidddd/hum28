@@ -23,6 +23,7 @@
 #include <sys/stat.h>
 #include <sys/ioctl.h>
 #include <termios.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "util.h"
@@ -43,7 +44,8 @@ static int nsessions, current;
 enum { LOGIN, PASSWORD, SESSION };
 static int field = LOGIN;
 static char user[64], pass[256];
-static char sessions_for[64] = "?";     /* user the list was loaded for */
+static char sessions_for[512] = "?";    /* home the list was loaded for */
+static char picked[64];                 /* session chosen with the arrows */
 
 static struct termios saved;
 static int message_row, message_col;    /* where hum28-login prints */
@@ -152,7 +154,7 @@ read_dir(const char *dir, const char *home, const char *type)
 	DIR *d;
 
 	if (!strncmp(dir, "~/", 2)) {
-		if (!home)
+		if (!*home)
 			return;
 		snprintf(path, sizeof path, "%s/%s", home, dir + 2);
 	} else {
@@ -175,19 +177,58 @@ by_name(const void *a, const void *b)
 	                  ((const struct session *)b)->name);
 }
 
-/* Load the sessions the typed user can pick, and select their last one. */
+/* Home of the typed user, "" if there is no such user. */
 static void
-load_sessions(void)
+typed_home(char *home, size_t size)
 {
 	struct passwd *pw = *user ? getpwnam(user) : NULL;
-	const char *home = pw ? pw->pw_dir : NULL;
+
+	copy(home, size, pw ? pw->pw_dir : "");
+}
+
+/* Home of whoever started a session last, "" if nobody did. */
+static void
+latest_home(char *home, size_t size)
+{
+	char path[512];
+	struct passwd *pw;
+	struct stat st;
+	time_t newest = 0;
+
+	*home = 0;
+	setpwent();
+	while ((pw = getpwent())) {
+		snprintf(path, sizeof path, "%s/%s", pw->pw_dir, LAST_SESSION);
+		if (stat(path, &st) < 0 || !S_ISREG(st.st_mode) || st.st_mtime <= newest)
+			continue;
+		newest = st.st_mtime;
+		copy(home, size, pw->pw_dir);
+	}
+	endpwent();
+}
+
+static void
+select_session(const char *id)
+{
+	int i;
+
+	for (i = 0; i < nsessions; i++)
+		if (!strcmp(sessions[i].id, id))
+			current = i;
+}
+
+/* Load the sessions of the user with this home. Select the one picked
+ * by hand, else the user's last one. */
+static void
+load_sessions(const char *home)
+{
 	char path[512], last[64] = "";
 	FILE *f;
 	int i;
 
-	if (!strcmp(sessions_for, user))
-		return;                         /* already loaded for this user */
-	copy(sessions_for, sizeof sessions_for, user);
+	if (!strcmp(sessions_for, home))
+		return;
+	copy(sessions_for, sizeof sessions_for, home);
 
 	nsessions = current = 0;
 	for (i = 0; x11_dirs[i]; i++)
@@ -198,7 +239,7 @@ load_sessions(void)
 	if (*shell_session)
 		add_session(shell_session, shell_session, "", "tty");
 
-	if (home) {
+	if (*home) {
 		snprintf(path, sizeof path, "%s/%s", home, LAST_SESSION);
 		if ((f = open_file(path))) {
 			if (fgets(last, sizeof last, f))
@@ -206,9 +247,21 @@ load_sessions(void)
 			fclose(f);
 		}
 	}
-	for (i = 0; i < nsessions; i++)
-		if (!strcmp(sessions[i].id, last))
-			current = i;
+	select_session(last);
+	select_session(picked);
+}
+
+/* Until the name is a real one, show the sessions of the latest user:
+ * most likely the same person is back, and nothing changes on enter. */
+static void
+update_sessions(void)
+{
+	char home[512];
+
+	typed_home(home, sizeof home);
+	if (!*home)
+		latest_home(home, sizeof home);
+	load_sessions(home);
 }
 
 
@@ -286,9 +339,12 @@ raw_mode(void)
 static void
 log_in(char *argv[])
 {
+	char home[512];
 	int p[2];
 
-	load_sessions();
+	/* Only the user's own sessions here, never the latest user's. */
+	typed_home(home, sizeof home);
+	load_sessions(home);
 	if (!*user || !nsessions) {
 		field = LOGIN;
 		return;
@@ -355,7 +411,7 @@ static void
 go_to(int f)
 {
 	if (field == LOGIN && f != LOGIN)
-		load_sessions();        /* the user may have changed */
+		update_sessions();      /* the user may have changed */
 	field = f;
 }
 
@@ -377,9 +433,11 @@ handle_key(int key, char *argv[])
 		break;
 	case KEY_RIGHT:
 	case KEY_LEFT:
-		load_sessions();        /* else leaving the login line resets the choice */
-		if (nsessions)
+		update_sessions();
+		if (nsessions) {
 			current = (current + (key == KEY_RIGHT ? 1 : nsessions - 1)) % nsessions;
+			copy(picked, sizeof picked, sessions[current].id);
+		}
 		break;
 	case '\r':
 	case '\n':
@@ -423,7 +481,7 @@ main(int argc, char *argv[])
 	if (tcgetattr(0, &saved) < 0)
 		die(100, "stdin is not a terminal");
 
-	load_sessions();
+	update_sessions();
 	raw_mode();
 	for (;;) {
 		draw();
