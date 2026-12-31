@@ -22,6 +22,14 @@ if [ -n "$HUM28_DRY" ]; then
 	exit 0
 fi
 
+case $HUM28_TYPE in
+tty|x11|wayland) ;;
+*)
+	echo "hum28-session: unknown session type: $HUM28_TYPE" >&2
+	exit 100
+	;;
+esac
+
 # Remember it, so the login screen picks it next time.
 state=$HOME/.local/state/hum28
 mkdir -p "$state" && echo "$HUM28_SESSION" >"$state/last"
@@ -49,5 +57,3 @@ wayland)
 	exec /bin/sh -c "exec $HUM28_EXEC"
 	;;
 esac
-echo "hum28-session: unknown session type: $HUM28_TYPE" >&2
-exit 100
