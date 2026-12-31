@@ -40,6 +40,8 @@ take it off
     sudo make unservice TTY=tty2
     sudo make uninstall
 
+uninstall keeps /etc/hum28.conf. Delete it yourself if you want it gone.
+
 
 good to know
 
