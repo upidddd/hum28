@@ -318,6 +318,9 @@ draw(void)
 	if (bad_line) {
 		move_to(message_row, message_col);
 		printf("%s: bad line %d", CONF_FILE, bad_line);
+	} else if (!nsessions) {
+		move_to(message_row, message_col);
+		printf("no sessions, see %s", CONF_FILE);
 	}
 
 	/* Leave the cursor where typing goes. */
